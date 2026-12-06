@@ -548,7 +548,7 @@
       <div class="form-row">
         <label>Reload</label>
         <input type="file" id="zip-file" accept=".zip" onchange="loadZip(event)">
-        <span class="hint">過去に Download した ZIP を読み込んで再編集</span>
+        <span class="hint">Load a previously downloaded ZIP to keep editing</span>
       </div>
       <div class="form-row">
         <label>Lang</label>
@@ -634,7 +634,7 @@
     <div class="pages-section" id="pages-section">
       <div class="pages-header">
         <h2>Pages</h2>
-        <div class="pages-hint">ページをクリックして手動で切り出し</div>
+        <div class="pages-hint">Click a page to crop a region manually</div>
       </div>
       <div class="pages-strip" id="pages-strip"></div>
     </div>
@@ -643,7 +643,7 @@
   <div class="modal-overlay" id="crop-modal" role="dialog" aria-modal="true">
     <div class="modal-panel">
       <div class="modal-header">
-        <h3>手動切り出し</h3>
+        <h3>Manual crop</h3>
         <span class="modal-mode" id="crop-mode-label"></span>
       </div>
       <div class="modal-body">
@@ -652,7 +652,7 @@
         </div>
         <div class="modal-sidebar">
           <div class="field" id="crop-kind-field">
-            <span class="field-label">種類</span>
+            <span class="field-label">Type</span>
             <div class="seg">
               <input type="radio" name="crop-kind" id="crop-kind-figure" value="figure" checked>
               <label for="crop-kind-figure">Figure</label>
@@ -661,26 +661,26 @@
             </div>
           </div>
           <div class="field">
-            <span class="field-label">キャプション（任意）</span>
-            <input type="text" id="crop-caption" class="wide" placeholder="例: Fig. 1 概要図">
+            <span class="field-label">Caption (optional)</span>
+            <input type="text" id="crop-caption" class="wide" placeholder="e.g. Fig. 1 Overview">
           </div>
           <div class="field">
-            <span class="field-label">ファイル名</span>
+            <span class="field-label">Filename</span>
             <input type="text" id="crop-filename" class="wide" readonly>
           </div>
           <div class="field">
-            <span class="field-label">選択範囲（原寸 px）</span>
-            <div class="rect-info" id="crop-rect-info">未選択</div>
+            <span class="field-label">Selection (page image px)</span>
+            <div class="rect-info" id="crop-rect-info">None</div>
           </div>
           <div class="field">
-            <span class="field-label">ヒント</span>
-            <div class="rect-info">ドラッグで矩形選択。矩形上をクリックしてやり直し可</div>
+            <span class="field-label">Tip</span>
+            <div class="rect-info">Drag to select a rectangle. Click on it to start over.</div>
           </div>
         </div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" onclick="closeCropModal()">キャンセル</button>
-        <button type="button" class="btn" id="crop-save-btn" onclick="performCrop()" disabled>切り出して保存</button>
+        <button type="button" class="btn btn-secondary" onclick="closeCropModal()">Cancel</button>
+        <button type="button" class="btn" id="crop-save-btn" onclick="performCrop()" disabled>Crop &amp; save</button>
       </div>
     </div>
   </div>
@@ -1087,7 +1087,7 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'preview-crop-btn';
-        btn.textContent = '✂ 切り直し';
+        btn.textContent = '✂ Re-crop';
         btn.addEventListener('click', (e) => {
           e.preventDefault();
           openCropModal({ pageNum, replaceFilename: filename });
@@ -1113,7 +1113,7 @@
         wrap.className = 'page-thumb';
         wrap.dataset.pageNum = String(pa.page_num);
         wrap.dataset.filename = pa.filename;
-        wrap.title = 'クリックで手動切り出し';
+        wrap.title = 'Click to crop manually';
         wrap.addEventListener('click', () => openCropModal({ pageNum: pa.page_num }));
         const img = document.createElement('img');
         img.src = url;
@@ -1396,7 +1396,7 @@
       event.target.value = '';
       if (!file) return;
       if (typeof JSZip === 'undefined') {
-        alert('JSZip が読み込めませんでした');
+        alert('Failed to load JSZip');
         return;
       }
       try {
@@ -1408,7 +1408,7 @@
           const m = path.match(/^([^/]+)\/([^/]+)\.md$/);
           if (m && m[1] === m[2]) rootName = m[1];
         });
-        if (!rootName) throw new Error('<name>/<name>.md が見つかりません');
+        if (!rootName) throw new Error('<name>/<name>.md not found in the ZIP');
         const prefix = `${rootName}/`;
         const md = await zip.file(`${prefix}${rootName}.md`).async('string');
 
@@ -1467,7 +1467,7 @@
         progressText.textContent = `Loaded ZIP: ${resultAssets.size} assets, ${pageAssets.length} pages`;
         progressFill.style.width = '100%';
       } catch (e) {
-        alert('ZIP 読み込み失敗: ' + e.message);
+        alert('Failed to load ZIP: ' + e.message);
       }
     }
 
@@ -1502,7 +1502,7 @@
       const info = document.getElementById('crop-rect-info');
       const saveBtn = document.getElementById('crop-save-btn');
       if (!cropState.rect || !cropState.image) {
-        info.textContent = '未選択';
+        info.textContent = 'None';
         saveBtn.disabled = true;
         return;
       }
@@ -1537,7 +1537,7 @@
     function openCropModal({ pageNum, replaceFilename = null }) {
       const pageFilename = `p${pageNum}-page.jpg`;
       const pageUrl = getAssetPreviewUrl('assets/' + pageFilename);
-      if (!pageUrl) { alert('ページ画像が見つかりません: ' + pageFilename); return; }
+      if (!pageUrl) { alert('Page image not found: ' + pageFilename); return; }
 
       cropState.pageNum = pageNum;
       cropState.replaceFilename = replaceFilename;
@@ -1566,11 +1566,11 @@
       const captionInput = document.getElementById('crop-caption');
       captionInput.value = '';
       if (replaceFilename) {
-        modeLabel.textContent = `置換: ${replaceFilename}（p.${pageNum}）`;
+        modeLabel.textContent = `Replace: ${replaceFilename} (p.${pageNum})`;
         filenameInput.value = replaceFilename;
         kindField.style.display = 'none';
       } else {
-        modeLabel.textContent = `新規追加（p.${pageNum}）`;
+        modeLabel.textContent = `New (p.${pageNum})`;
         kindField.style.display = '';
         const figRadio = document.getElementById('crop-kind-figure');
         figRadio.checked = true;
