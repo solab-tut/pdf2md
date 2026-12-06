@@ -1,14 +1,13 @@
 # pdf2md
 
+English | [日本語](README.ja.md)
+
 **Turn PDFs into editable Markdown, locally.**
 Vision-LLM conversion with an editor where you finish the job yourself: crop figures, fix tables, keep LaTeX math, and drop the result straight into your Obsidian vault.
 
-**PDFを、手直しできるMarkdownへ。ローカルLLMで、データは外に出さない。**
-日本語の論文・資料をVision LLMで変換し、図表の切り出しや数式も含めてブラウザ上で仕上げる。出力はそのままObsidianの保管庫に入れられる。
+![demo: pick a PDF, convert with a Vision LLM, review math/figures/tables, crop a table manually, download an Obsidian-ready ZIP](docs/demo_en.gif)
 
-<!-- TODO: demo GIF (load PDF → page-by-page conversion → manual figure crop → download ZIP)
-![demo](docs/demo.gif)
--->
+See also the [demo with a Japanese document](docs/demo_ja.gif).
 
 ## Why pdf2md
 
@@ -30,7 +29,7 @@ Vision-LLM conversion with an editor where you finish the job yourself: crop fig
 
 ```bash
 # 1. Clone and enter the directory
-git clone git@github.com:solab-tut/pdf2md.git
+git clone https://github.com/solab-tut/pdf2md.git
 cd pdf2md
 
 # 2. Create .env from template and set OLLAMA_URL to your Ollama instance
@@ -42,6 +41,11 @@ docker compose up -d
 # 4. Open in browser
 open http://localhost:3200
 ```
+
+To try it right away, convert one of the 2-page samples used in the demos (equations, a vector chart and a table with merged cells):
+
+- English: [`docs/heat_conduction_notes_en.pdf`](docs/heat_conduction_notes_en.pdf) (set **Lang** to English)
+- Japanese: [`docs/heat_conduction_notes.pdf`](docs/heat_conduction_notes.pdf)
 
 ## Architecture
 
@@ -112,8 +116,10 @@ Click the **Cancel** button on the progress bar to abort a running conversion. P
 
 ### Output
 
-- **Markdown view** (left): Raw Markdown source, editable
-- **Preview view** (right): Rendered HTML with KaTeX math formulas and inline images
+Switch between two views with the buttons above the result:
+
+- **Markdown**: Raw Markdown source, editable
+- **Preview**: Rendered HTML with KaTeX math formulas and inline images
 - **Download**: `<name>.zip`, where `<name>` is the PDF filename without its extension:
 
   ```
@@ -140,7 +146,7 @@ Previously downloaded ZIP files (`<name>.zip` as produced by **Download**) can b
 
 ### Manual Crop
 
-Click any page thumbnail in the **Pages** strip to open the manual crop tool. Select a region, choose the asset type (figure/table), and add a caption. The cropped image is inserted into the Markdown at the cursor position.
+Click any page thumbnail in the **Pages** strip to open the manual crop tool. Select a region, choose the asset type (figure/table), and add a caption. The cropped image is appended to the end of the Markdown (with a `<!-- manual crop: p.N -->` marker), from where you can move it as needed.
 
 ## Configuration
 
@@ -164,6 +170,7 @@ PDF2MD_PAGE_ASSET_JPEG_QUALITY=90    # Full-page export JPEG quality
 PDF2MD_MAX_TOKENS=8192               # Max response tokens per page
 PDF2MD_OLLAMA_KEEP_ALIVE=15m         # Model keep-alive duration
 PDF2MD_OLLAMA_TIMEOUT=600            # HTTP timeout in seconds
+PDF2MD_OLLAMA_LOAD_TIMEOUT=300       # Extra timeout for the first page while Ollama loads the model
 PDF2MD_DEFAULT_THINKING=off          # Default thinking mode (on/off)
 ```
 
