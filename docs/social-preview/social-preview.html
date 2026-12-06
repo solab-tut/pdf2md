@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<!--
+  Source of docs/social-preview.png (GitHub Social preview, 1280x640).
+  Render: open this file in Chrome with a 1280x640 viewport and take a screenshot,
+  e.g. `google-chrome --headless --window-size=1280,640 --screenshot=social-preview.png social-preview.html`.
+  page1.png:      page 1 of docs/heat_conduction_notes_en.pdf rendered at 110 dpi
+  p1-figure1.png: figure auto-extracted by pdf2md from that page
+-->
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1280px; height: 640px; overflow: hidden; }
+  body {
+    font-family: "Noto Sans", "Noto Sans CJK JP", sans-serif;
+    color: #e2e8f0;
+    background:
+      radial-gradient(900px 500px at 85% 20%, rgba(37, 99, 235, 0.28), transparent 60%),
+      radial-gradient(700px 420px at 10% 110%, rgba(16, 185, 129, 0.12), transparent 60%),
+      #0b1222;
+    position: relative;
+  }
+  .left { position: absolute; left: 72px; top: 78px; width: 520px; }
+  .mark { font-size: 104px; font-weight: 800; letter-spacing: -3px; line-height: 1; color: #fff; }
+  .mark span { color: #60a5fa; }
+  .tag { margin-top: 26px; font-size: 34px; font-weight: 700; line-height: 1.25; color: #f1f5f9; }
+  .tag-ja { margin-top: 12px; font-size: 20px; font-weight: 500; line-height: 1.5; color: #94a3b8; }
+  .pills { margin-top: 34px; display: flex; flex-wrap: wrap; gap: 10px; max-width: 500px; }
+  .pill {
+    font-size: 17px; font-weight: 600; padding: 7px 14px; border-radius: 999px;
+    background: rgba(148, 163, 184, 0.12); border: 1px solid rgba(148, 163, 184, 0.28); color: #cbd5e1;
+  }
+  .pill.hi { background: rgba(37, 99, 235, 0.25); border-color: rgba(96, 165, 250, 0.6); color: #dbeafe; }
+  .url { position: absolute; left: 72px; bottom: 40px; font-size: 19px; color: #64748b; font-family: "DejaVu Sans Mono", monospace; }
+
+  .page {
+    position: absolute; left: 600px; top: 128px; width: 220px;
+    transform: rotate(-5deg); border-radius: 6px; overflow: hidden;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+  }
+  .page img { width: 100%; display: block; }
+  .page-label {
+    position: absolute; left: 606px; top: 100px; transform: rotate(-5deg);
+    font: 700 15px "Noto Sans", sans-serif; color: #fca5a5; letter-spacing: 1px;
+  }
+
+  .md {
+    position: absolute; left: 892px; top: 46px; width: 328px;
+    background: #111a2e; border: 1px solid #24324d; border-radius: 12px;
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.6); overflow: hidden;
+  }
+  .md-head {
+    display: flex; align-items: center; gap: 7px; padding: 10px 14px;
+    background: #0d1526; border-bottom: 1px solid #24324d;
+    font: 600 13px "DejaVu Sans Mono", monospace; color: #94a3b8;
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #334155; }
+  .md-head .name { margin-left: 6px; }
+  .code { padding: 12px 14px 8px; font: 13px/1.6 "DejaVu Sans Mono", monospace; color: #cbd5e1; white-space: pre; }
+  .h { color: #93c5fd; font-weight: 700; }
+  .m { color: #fbbf24; }
+  .l { color: #86efac; }
+  .fig { margin: 4px 14px 14px; background: #fff; border-radius: 6px; padding: 6px; }
+  .fig img { width: 100%; display: block; }
+
+  .tree {
+    position: absolute; left: 892px; top: 436px; width: 328px;
+    background: rgba(17, 26, 46, 0.96); border: 1px solid #24324d; border-radius: 12px;
+    padding: 12px 16px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+    font: 13px/1.6 "DejaVu Sans Mono", monospace; color: #cbd5e1; white-space: pre;
+  }
+  .tree .t { font: 700 13px "Noto Sans", sans-serif; color: #a78bfa; letter-spacing: 0.5px; display: block; margin-bottom: 2px; }
+
+  .arrow { position: absolute; left: 836px; top: 262px; z-index: 2; }
+</style>
+</head>
+<body>
+  <div class="left">
+    <div class="mark">pdf2<span>md</span></div>
+    <div class="tag">Turn PDFs into editable Markdown, locally.</div>
+    <div class="tag-ja">PDFを、手直しできるMarkdownへ。<br>ローカルLLMで、データは外に出さない。</div>
+    <div class="pills">
+      <span class="pill hi">Vision LLM</span>
+      <span class="pill hi">Human-in-the-loop editor</span>
+      <span class="pill hi">Obsidian-ready</span>
+      <span class="pill">LaTeX math</span>
+      <span class="pill">日本語 / English</span>
+      <span class="pill">Ollama · OpenAI-compatible</span>
+    </div>
+  </div>
+  <div class="url">github.com/solab-tut/pdf2md</div>
+
+  <div class="page-label">PDF</div>
+  <div class="page"><img src="page1.png"></div>
+
+  <svg class="arrow" width="56" height="40" viewBox="6 0 58 40">
+    <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#60a5fa" stop-opacity="0.55"/><stop offset="1" stop-color="#60a5fa"/></linearGradient></defs>
+    <path d="M10 20 H56" stroke="#60a5fa" stroke-opacity="0.85" stroke-width="6" stroke-linecap="round"/>
+    <path d="M46 8 L62 20 L46 32" fill="none" stroke="#60a5fa" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+
+  <div class="md">
+    <div class="md-head"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="name">heat_conduction_notes_en.md</span></div>
+    <div class="code"><span class="h">## 1. Governing Equation</span>
+
+<span class="m">$$\alpha = \frac{k}{\rho c_p}$$</span>
+
+<span class="l">![Fig. 1](assets/p1-figure1.png)</span></div>
+    <div class="fig"><img src="p1-figure1.png"></div>
+  </div>
+
+  <div class="tree"><span class="t">→ unzip into your Obsidian vault</span>heat_conduction_notes_en/
+├── heat_conduction_notes_en.md
+└── assets/</div>
+</body>
+</html>
