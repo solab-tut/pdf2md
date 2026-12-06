@@ -563,6 +563,137 @@ def _extract_drawing_candidates(page):
     ]
 
 
+def _figure_satellite_elements(page):
+    """Collect small vector elements that may belong to a figure.
+
+    In vector figures (e.g. charts exported from matplotlib or SVG), tick labels,
+    axis titles and legends are stored as text and thin strokes separate from the
+    plot frame, so the drawing cluster alone crops them off. Returns
+    (drawing_rects, text_lines, caption_bboxes, body_font_size); text lines carry
+    their font size and glyph fill ratio so body text can be told apart from labels.
+    """
+    page_box = _sort_rect(_rect_to_tuple(page.rect))
+    page_w = max(_rect_width(page_box), 1.0)
+    page_h = max(_rect_height(page_box), 1.0)
+
+    drawings = []
+    if hasattr(page, "get_drawings"):
+        try:
+            for item in page.get_drawings():
+                rect = _rect_to_tuple(item.get("rect"))
+                if rect is None:
+                    continue
+                rect = _sort_rect(rect)
+                if _rect_width(rect) > page_w * 0.8 or _rect_height(rect) > page_h * 0.8:
+                    continue
+                drawings.append(rect)
+        except Exception:
+            drawings = []
+
+    lines = []
+    caption_bboxes = []
+    size_chars = {}
+    try:
+        text_dict = page.get_text("rawdict")
+    except Exception:
+        text_dict = {}
+    for block in text_dict.get("blocks", []):
+        if block.get("type") != 0:
+            continue
+        for line in block.get("lines", []):
+            spans = line.get("spans", [])
+            chars = [ch for span in spans for ch in span.get("chars", [])]
+            bbox = _rect_to_tuple(line.get("bbox"))
+            text = _normalize_caption_text("".join(ch.get("c", "") for ch in chars))
+            if bbox is None or not text:
+                continue
+            bbox = _sort_rect(bbox)
+            size = max((float(span.get("size", 0.0)) for span in spans), default=0.0)
+            ink = 0.0
+            for span in spans:
+                key = round(float(span.get("size", 0.0)), 1)
+                for ch in span.get("chars", []):
+                    if ch.get("c", "").strip():
+                        size_chars[key] = size_chars.get(key, 0) + 1
+                        cb = ch.get("bbox")
+                        if cb:
+                            ink += max(0.0, cb[2] - cb[0])
+            if FIGURE_CAPTION_RE.match(text) or TABLE_CAPTION_RE.match(text):
+                caption_bboxes.append(bbox)
+                continue
+            lines.append(
+                {
+                    "bbox": bbox,
+                    "size": size,
+                    # Share of the line width covered by glyphs: close to 1 for
+                    # running text, low for spread-out tick labels.
+                    "fill": ink / max(_rect_width(bbox), 1.0),
+                }
+            )
+    # Dominant font size on the page, taken as the body text size.
+    body_size = max(size_chars, key=size_chars.get) if size_chars else 0.0
+    return drawings, lines, caption_bboxes, body_size
+
+
+def _expand_figure_bbox(bbox, satellites, pad=10.0, grow_limit=0.4, margin=3.0):
+    """Grow a figure bbox to take in nearby labels, legends and tick marks."""
+    drawings, lines, caption_bboxes, body_size = satellites
+    bbox = _sort_rect(bbox)
+    w, h = _rect_width(bbox), _rect_height(bbox)
+    # Never grow beyond this box, so chaining cannot walk into body text.
+    limit_x = max(w * grow_limit, 36.0)
+    limit_y = max(h * grow_limit, 36.0)
+    limit = (bbox[0] - limit_x, bbox[1] - limit_y, bbox[2] + limit_x, bbox[3] + limit_y)
+
+    def within_limit(rect):
+        return (
+            rect[0] >= limit[0]
+            and rect[1] >= limit[1]
+            and rect[2] <= limit[2]
+            and rect[3] <= limit[3]
+        )
+
+    def on_caption_row(rect):
+        # Same row and same column as a caption line (math inside a caption is
+        # often a separate text line).
+        return any(
+            rect[1] < cap[3] and rect[3] > cap[1] and rect[0] < cap[2] and rect[2] > cap[0]
+            for cap in caption_bboxes
+        )
+
+    elements = [r for r in drawings if within_limit(r)]
+    for line in lines:
+        rect = line["bbox"]
+        if not within_limit(rect) or on_caption_row(rect):
+            continue
+        # Long, densely set lines are running text (a row of tick labels is long
+        # but mostly empty space).
+        if _rect_width(rect) > w * 0.7 and line["fill"] > 0.5:
+            continue
+        # Text above the figure is usually the end of the preceding paragraph;
+        # only take it in when it is set smaller than body text.
+        if rect[3] <= bbox[1] and body_size and line["size"] >= body_size - 0.5:
+            continue
+        elements.append(rect)
+
+    grown = bbox
+    changed = True
+    while changed:
+        changed = False
+        rest = []
+        for rect in elements:
+            if _rects_overlap_or_close(grown, rect, pad):
+                grown = _rect_union(grown, rect)
+                changed = True
+            else:
+                rest.append(rect)
+        elements = rest
+
+    if grown == bbox:
+        return bbox
+    return (grown[0] - margin, grown[1] - margin, grown[2] + margin, grown[3] + margin)
+
+
 def _extract_table_candidates(page):
     if not hasattr(page, "find_tables"):
         return []
@@ -690,9 +821,10 @@ def _detect_pdf_native_assets(page, markers, img_w, img_h):
     figure_candidates = _merge_candidates(
         _extract_image_candidates(page) + _extract_drawing_candidates(page), pad=8.0
     )
+    satellites = _figure_satellite_elements(page)
     figure_candidates = [
         {
-            "bbox": candidate["bbox"],
+            "bbox": _expand_figure_bbox(candidate["bbox"], satellites),
             "source": (
                 "native-mixed"
                 if len(candidate["sources"]) > 1
