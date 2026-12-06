@@ -689,6 +689,8 @@
   <script>
     let resultText = '';
     let resultAssets = new Map();
+    // Base name for the exported folder and note (e.g. "paper" -> paper/paper.md)
+    let docName = 'document';
     let resultAssetUrls = new Map();
     let pageAssets = [];
     let outputMode = 'preview';
@@ -1179,6 +1181,7 @@
       const fileInput = document.getElementById('pdf-file');
       const file = fileInput.files[0];
       if (!file) { alert('Select a PDF file'); return; }
+      docName = toDocName(file.name);
 
       const lang = document.getElementById('lang').value;
       const modelSel = document.getElementById('model');
@@ -1349,27 +1352,41 @@
       return { version: 1, pages, assets };
     }
 
+    // Turn a PDF filename into a name safe for file systems and Obsidian links.
+    function toDocName(filename) {
+      const base = (filename || '').replace(/\.pdf$/i, '');
+      const safe = base
+        .replace(/[\\/:*?"<>|#^\[\]\x00-\x1f]/g, '_')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(/^\.+/, '');
+      return safe || 'document';
+    }
+
     async function downloadResult() {
       if (resultAssets.size === 0 || typeof JSZip === 'undefined') {
         const blob = new Blob([resultText], { type: 'text/markdown' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = 'converted.md';
+        a.download = `${docName}.md`;
         a.click();
         URL.revokeObjectURL(a.href);
         return;
       }
+      // Layout: <docName>/<docName>.md + <docName>/assets/ so the folder can be
+      // dropped into an Obsidian vault as-is without colliding with other documents.
       const zip = new JSZip();
-      zip.file('output.md', resultText);
-      zip.file('manifest.json', JSON.stringify(buildManifest(), null, 2));
-      const assetsDir = zip.folder('assets');
+      const root = zip.folder(docName);
+      root.file(`${docName}.md`, resultText);
+      root.file('manifest.json', JSON.stringify(buildManifest(), null, 2));
+      const assetsDir = root.folder('assets');
       for (const [name, bytes] of resultAssets) {
         assetsDir.file(name, bytes);
       }
       const blob = await zip.generateAsync({ type: 'blob' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'converted.zip';
+      a.download = `${docName}.zip`;
       a.click();
       URL.revokeObjectURL(a.href);
     }
@@ -1384,12 +1401,19 @@
       }
       try {
         const zip = await JSZip.loadAsync(file);
-        const mdFile = zip.file('output.md');
-        if (!mdFile) throw new Error('output.md が見つかりません');
-        const md = await mdFile.async('string');
+        // Find <name>/<name>.md at the top level of the archive.
+        let rootName = null;
+        zip.forEach((path, entry) => {
+          if (rootName || entry.dir) return;
+          const m = path.match(/^([^/]+)\/([^/]+)\.md$/);
+          if (m && m[1] === m[2]) rootName = m[1];
+        });
+        if (!rootName) throw new Error('<name>/<name>.md が見つかりません');
+        const prefix = `${rootName}/`;
+        const md = await zip.file(`${prefix}${rootName}.md`).async('string');
 
         let manifest = null;
-        const manifestFile = zip.file('manifest.json');
+        const manifestFile = zip.file(`${prefix}manifest.json`);
         if (manifestFile) {
           try {
             manifest = JSON.parse(await manifestFile.async('string'));
@@ -1399,22 +1423,20 @@
         }
 
         const newAssets = new Map();
-        const assetFiles = zip.folder('assets');
-        if (assetFiles) {
-          const entries = [];
-          zip.forEach((path, entry) => {
-            if (path.startsWith('assets/') && !entry.dir) entries.push(entry);
-          });
-          for (const entry of entries) {
-            const bytes = await entry.async('uint8array');
-            const name = entry.name.replace(/^assets\//, '');
-            newAssets.set(name, bytes);
-          }
+        const assetsPrefix = `${prefix}assets/`;
+        const entries = [];
+        zip.forEach((path, entry) => {
+          if (path.startsWith(assetsPrefix) && !entry.dir) entries.push(entry);
+        });
+        for (const entry of entries) {
+          const bytes = await entry.async('uint8array');
+          newAssets.set(entry.name.slice(assetsPrefix.length), bytes);
         }
 
         revokeAssetUrls();
         resultAssets = newAssets;
         resultText = md;
+        docName = rootName;
 
         pageAssets = [];
         if (manifest && Array.isArray(manifest.pages)) {

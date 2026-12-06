@@ -1,11 +1,30 @@
 # pdf2md
 
-PDF to Markdown converter powered by Vision LLM. Converts PDF pages to structured Markdown with figure/table extraction, math formula support (LaTeX), and bilingual (Japanese/English) processing.
+**Turn PDFs into editable Markdown, locally.**
+Vision-LLM conversion with an editor where you finish the job yourself: crop figures, fix tables, keep LaTeX math, and drop the result straight into your Obsidian vault.
+
+**PDFを、手直しできるMarkdownへ。ローカルLLMで、データは外に出さない。**
+日本語の論文・資料をVision LLMで変換し、図表の切り出しや数式も含めてブラウザ上で仕上げる。出力はそのままObsidianの保管庫に入れられる。
+
+<!-- TODO: demo GIF (load PDF → page-by-page conversion → manual figure crop → download ZIP)
+![demo](docs/demo.gif)
+-->
+
+## Why pdf2md
+
+- **Built for a person to finish the result**: Most PDF-to-Markdown tools convert in one pass and stop there. pdf2md gives you a browser editor with a live preview. Click a page thumbnail to crop any figure or table the model missed. Reload a saved ZIP later to keep editing.
+- **Local-first, private by default**: Runs entirely on your own [Ollama](https://ollama.com) server, so confidential papers, internal reports and medical or legal documents never leave your network. Azure OpenAI and any OpenAI-compatible API are optional.
+- **Made for Japanese (and English) documents**: Prompts are tuned for Japanese academic and administrative PDFs. Math is normalized to `$...$` / `$$...$$`. Complex tables with merged cells can be kept as images instead of broken Markdown.
+- **Obsidian-ready output**: Each export is a self-contained folder (`<name>/<name>.md` + `<name>/assets/`) that uses relative image links. Unzip it into your vault and the figures, tables and equations render as-is.
+- **One command to run**: `docker compose up -d`, then open the browser.
 
 ## Requirements
 
 - Docker & Docker Compose
-- A running [Ollama](https://ollama.com) instance (local or remote) with a vision model pulled, **or** an Azure OpenAI account
+- At least one vision-capable LLM backend:
+  - a running [Ollama](https://ollama.com) instance (local or remote) with a vision model pulled (recommended), **or**
+  - an Azure OpenAI account, **or**
+  - any OpenAI-compatible endpoint (OpenAI, LM Studio, vLLM, LocalAI, ...)
 
 ## Quick Start
 
@@ -46,14 +65,15 @@ open http://localhost:3200
 │  ┌──────────────┴────────────────────┐  │
 │  │  Providers                        │  │
 │  │  ├ ollama (default)               │  │
-│  │  └ azure_openai (optional)        │  │
-│  └──────────┬───────────┬────────────┘  │
-└─────────────┼───────────┼───────────────┘
-              │           │
-   ┌──────────┴──────┐ ┌──┴────────────────┐
-   │ Ollama          │ │ Azure OpenAI      │
-   │ (external)      │ │ (optional)        │
-   └─────────────────┘ └───────────────────┘
+│  │  ├ azure_openai (optional)        │  │
+│  │  └ openai_compat (optional)       │  │
+│  └──────┬───────────┬───────────┬────┘  │
+└─────────┼───────────┼───────────┼───────┘
+          │           │           │
+   ┌──────┴─────┐ ┌───┴────────┐ ┌┴──────────────────┐
+   │ Ollama     │ │ Azure      │ │ OpenAI-compatible │
+   │ (external) │ │ OpenAI     │ │ API (optional)    │
+   └────────────┘ └────────────┘ └───────────────────┘
 ```
 
 ### Services
@@ -94,14 +114,29 @@ Click the **Cancel** button on the progress bar to abort a running conversion. P
 
 - **Markdown view** (left): Raw Markdown source, editable
 - **Preview view** (right): Rendered HTML with KaTeX math formulas and inline images
-- **Download**: ZIP archive containing:
-  - `document.md` — Full Markdown
-  - `assets/` — Extracted figures and tables (PNG)
-  - `assets/p{N}-page.jpg` — Full page images
+- **Download**: `<name>.zip`, where `<name>` is the PDF filename without its extension:
+
+  ```
+  <name>/
+  ├── <name>.md              Full Markdown (images linked as assets/...)
+  ├── manifest.json          Page/asset metadata used by Reload
+  └── assets/
+      ├── p{N}-figure{M}.png Extracted figures
+      ├── p{N}-table{M}.png  Extracted tables
+      └── p{N}-page.jpg      Full page images
+  ```
+
+### Using with Obsidian
+
+Unzip the downloaded archive anywhere inside your vault. The `<name>/` folder holds both the note and its images, and image links are relative (`assets/...`), so:
+
+- figures and tables display without any link fixing,
+- `$...$` / `$$...$$` math renders with Obsidian's built-in MathJax,
+- several converted documents can live side by side without their `assets/` colliding.
 
 ### Reload & Re-edit
 
-Previously downloaded ZIP files can be reloaded via the **Reload** field to continue editing, re-crop figures, or adjust content.
+Previously downloaded ZIP files (`<name>.zip` as produced by **Download**) can be reloaded via the **Reload** field to continue editing, re-crop figures, or adjust content.
 
 ### Manual Crop
 
@@ -145,6 +180,28 @@ AZURE_OPENAI_API_VERSION=2024-10-21
 
 Azure models will appear in the model dropdown with `(azure)` suffix. You can switch between local and Azure models per conversion.
 
+### OpenAI-compatible Endpoint (Optional)
+
+Any server that implements the OpenAI Chat Completions API (OpenAI, LM Studio, vLLM, LocalAI, ...) can be added:
+
+```bash
+OPENAI_BASE_URL=https://api.openai.com   # Base URL without /v1
+OPENAI_API_KEY=your-key-here             # Leave empty if the server needs no key
+OPENAI_MODELS=gpt-4o,gpt-4o-mini         # Optional, see below
+```
+
+Models are listed from `GET {OPENAI_BASE_URL}/v1/models`:
+
+- if `OPENAI_MODELS` is set, only those models (that the server reports) are shown;
+- if it is empty, all models except obviously non-chat ones (embeddings, TTS, etc.) are shown;
+- if the `/v1/models` call fails, `OPENAI_MODELS` is shown as-is.
+
+These models appear with the `(openai)` suffix. Make sure the model you pick accepts image input.
+
+## Security Note
+
+pdf2md has **no authentication**. Run it on `localhost` or a trusted LAN only. Do not expose port 3200 to the internet.
+
 ## API Endpoints
 
 | Method | Endpoint | Description |
@@ -162,7 +219,7 @@ Azure models will appear in the model dropdown with `(azure)` suffix. You can sw
 | `pdf` | file | (required) | PDF file |
 | `lang` | string | `ja` | `ja` or `en` |
 | `model` | string | from .env | Model name |
-| `provider` | string | `ollama` | Provider name (`ollama` or `azure`) |
+| `provider` | string | `ollama` | Provider name (`ollama`, `azure`, or `openai`) |
 | `dpi` | int | `150` | Rasterization DPI |
 | `thinking` | string | `off` | `on` or `off` |
 | `extract_figures` | string | `off` | `on` or `off` |
@@ -199,4 +256,4 @@ Changes to `index.html` take effect on browser reload.
 
 ## License
 
-MIT
+[MIT](LICENSE)
