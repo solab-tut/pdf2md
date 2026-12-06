@@ -12,7 +12,7 @@
 ## pdf2md の特長
 
 - **人が仕上げることを前提にした編集画面**：多くのPDF→Markdown変換ツールは、一度変換して終わりです。pdf2md はプレビュー付きの編集画面をブラウザで提供します。モデルが拾い損ねた図や表は、ページのサムネイルをクリックして切り出せます。保存したZIPを後から読み込み直して、編集を続けることもできます。
-- **ローカル完結で、データを外に出さない**：自前の [Ollama](https://ollama.com) サーバーだけで動くため、機密性の高い論文、社内資料、医療・法務文書なども学外・社外に出さずに変換できます。Azure OpenAI や OpenAI互換APIを使うこともできます（任意）。
+- **自前のLLMサーバーで動き、データを外に出さない**：OpenAI互換APIに対応しているので、llama.cpp（`llama-server`）、vLLM、LM Studio、LocalAI などで立てたLLMサーバーをそのまま使えます。機密性の高い論文、社内資料、医療・法務文書なども、学外・社外に出さずに変換できます。[Ollama](https://ollama.com) と Azure OpenAI にも対応していて、変換ごとに切り替えられます。
 - **日本語（と英語）の文書向け**：プロンプトは日本語の論文・行政文書に合わせて調整しています。数式は `$...$` / `$$...$$` に統一します。結合セルのある複雑な表は、崩れたMarkdownにする代わりに画像として残せます。
 - **出力はそのままObsidianへ**：出力は1文書ごとのフォルダ（`<name>/<name>.md` と `<name>/assets/`）で、画像は相対パスでリンクされます。保管庫に展開するだけで、図・表・数式がそのまま表示されます。
 - **コマンド1つで起動**：`docker compose up -d` を実行して、ブラウザで開くだけです。
@@ -20,10 +20,10 @@
 ## 必要なもの
 
 - Docker と Docker Compose
-- vision（画像入力）対応のLLMバックエンドを1つ以上：
-  - vision対応モデルを pull 済みの [Ollama](https://ollama.com)（ローカルでもリモートでも可、推奨）
-  - Azure OpenAI のアカウント
-  - OpenAI互換のエンドポイント（OpenAI、LM Studio、vLLM、LocalAI など）
+- vision（画像入力）対応のモデルを、次のいずれかで使えること：
+  - **OpenAI互換API**：llama.cpp（`llama-server`）、vLLM、LM Studio、LocalAI、OpenAI など
+  - [Ollama](https://ollama.com)（ローカルでもリモートでも可）
+  - Azure OpenAI
 
 ## クイックスタート
 
@@ -32,7 +32,8 @@
 git clone https://github.com/solab-tut/pdf2md.git
 cd pdf2md
 
-# 2. テンプレートから .env を作り、OLLAMA_URL を自分の Ollama に合わせる
+# 2. テンプレートから .env を作り、使うLLMサーバーを設定する
+#    （OpenAI互換APIなら OPENAI_BASE_URL、Ollama なら OLLAMA_URL、または Azure の設定）
 cp .env.example .env
 
 # 3. 起動
@@ -67,17 +68,19 @@ open http://localhost:3200
 │  └──────────────┬────────────────────┘  │
 │                 │                        │
 │  ┌──────────────┴────────────────────┐  │
+│  ┌──────────────┴────────────────────┐  │
 │  │  Providers                        │  │
-│  │  ├ ollama (default)               │  │
-│  │  ├ azure_openai (optional)        │  │
-│  │  └ openai_compat (optional)       │  │
-│  └──────┬───────────┬───────────┬────┘  │
-└─────────┼───────────┼───────────┼───────┘
-          │           │           │
-   ┌──────┴─────┐ ┌───┴────────┐ ┌┴──────────────────┐
-   │ Ollama     │ │ Azure      │ │ OpenAI-compatible │
-   │ (external) │ │ OpenAI     │ │ API (optional)    │
-   └────────────┘ └────────────┘ └───────────────────┘
+│  │  ├ openai_compat                  │  │
+│  │  ├ ollama                         │  │
+│  │  └ azure_openai                   │  │
+│  └──────┬────────────────┬─────────┬─┘  │
+└─────────┼────────────────┼─────────┼────┘
+          │                │         │
+ ┌────────┴──────────┐ ┌───┴────┐ ┌──┴───────┐
+ │ OpenAI-compatible │ │ Ollama │ │ Azure    │
+ │ API (llama.cpp,   │ │        │ │ OpenAI   │
+ │ vLLM, LM Studio…) │ │        │ │          │
+ └───────────────────┘ └────────┘ └──────────┘
 ```
 
 ### サービス
@@ -151,14 +154,53 @@ open http://localhost:3200
 
 ## 設定
 
-### 環境変数（.env）
+`.env.example` を `.env` にコピーし、下のLLMバックエンドを**1つ以上**設定します。設定したバックエンドのモデルは、**Model** の選択肢に括弧付きのバックエンド名とともに表示され、変換ごとに切り替えられます。
 
-`.env.example` を `.env` にコピーして、必要に応じて変更します。
+### OpenAI互換API
+
+OpenAI の Chat Completions API に対応したサーバーなら使えます。llama.cpp（`llama-server`）、vLLM、LM Studio、LocalAI、OpenAI 本体などです。
 
 ```bash
-# ローカルLLM
-OLLAMA_URL=http://192.168.0.x:11434           # Ollama のエンドポイント（ホストのLAN IP）
-PDF2MD_MODEL=qwen2.5vl:32b                    # 既定のモデル
+OPENAI_BASE_URL=http://192.168.0.x:8080  # /v1 を含まないベースURL
+OPENAI_API_KEY=                          # キーが不要なサーバーなら空欄
+OPENAI_MODELS=                           # 任意。カンマ区切り（下記参照）
+```
+
+モデルの一覧は `GET {OPENAI_BASE_URL}/v1/models` から取得します。
+
+- `OPENAI_MODELS` を設定した場合は、そのうちサーバーが返したモデルだけを表示します。
+- 空欄の場合は、明らかにチャット用でないモデル（埋め込み、TTS など）を除いたすべてを表示します。
+- `/v1/models` の取得に失敗した場合は、`OPENAI_MODELS` をそのまま表示します。
+
+これらのモデルは `(openai)` 付きで表示されます。選ぶモデルが画像入力に対応していることを確認してください。
+
+### Ollama
+
+```bash
+OLLAMA_URL=http://192.168.0.x:11434   # Ollama のエンドポイント（別のDockerで動かしている場合はLAN IPを指定）
+PDF2MD_OLLAMA_KEEP_ALIVE=15m          # Ollama がモデルをメモリに保持する時間
+PDF2MD_OLLAMA_LOAD_TIMEOUT=300        # Ollama がモデルを読み込む間、1ページ目に追加する待ち時間（秒）
+```
+
+先に vision 対応モデルを pull しておいてください（例：`ollama pull qwen2.5vl:32b`）。モデルは `(ollama)` 付きで表示されます。
+
+### Azure OpenAI
+
+```bash
+AZURE_OPENAI_ENDPOINT=https://your-instance.openai.azure.com
+AZURE_OPENAI_API_KEY=your-key-here
+AZURE_OPENAI_DEPLOYMENTS=gpt-4o,gpt-4o-mini    # デプロイ名をカンマ区切りで
+AZURE_OPENAI_API_VERSION=2024-10-21
+```
+
+デプロイは `(azure)` 付きで表示されます。
+
+### その他の設定
+
+```bash
+# 既定値
+PDF2MD_MODEL=your-vision-model       # 画面で最初に選ばれるモデル
+LLM_PROVIDER=openai                  # API で provider を省略したときに使うプロバイダ（未設定なら ollama）
 
 # 画像処理
 PDF2MD_DEFAULT_DPI=150               # ページを画像化する既定のDPI
@@ -169,42 +211,9 @@ PDF2MD_PAGE_ASSET_JPEG_QUALITY=90    # ページ全体画像のJPEG品質
 
 # LLMのパラメータ
 PDF2MD_MAX_TOKENS=8192               # 1ページあたりの最大応答トークン数
-PDF2MD_OLLAMA_KEEP_ALIVE=15m         # モデルをメモリに保持する時間
-PDF2MD_OLLAMA_TIMEOUT=600            # HTTPタイムアウト（秒）
-PDF2MD_OLLAMA_LOAD_TIMEOUT=300       # Ollama がモデルを読み込む間、1ページ目に追加する待ち時間（秒）
+PDF2MD_OLLAMA_TIMEOUT=600            # 1ページあたりのHTTPタイムアウト（秒）。名前に反して全バックエンドに適用
 PDF2MD_DEFAULT_THINKING=off          # thinking の既定値（on/off）
 ```
-
-### Azure OpenAI（任意）
-
-ローカルの Ollama と並べて Azure OpenAI のモデルを使うには、`.env` の Azure の項目のコメントを外して設定します。
-
-```bash
-AZURE_OPENAI_ENDPOINT=https://your-instance.openai.azure.com
-AZURE_OPENAI_API_KEY=your-key-here
-AZURE_OPENAI_DEPLOYMENTS=gpt-4o,gpt-4o-mini    # デプロイ名をカンマ区切りで
-AZURE_OPENAI_API_VERSION=2024-10-21
-```
-
-Azure のモデルは、モデルの選択肢に `(azure)` 付きで表示されます。変換ごとにローカルと Azure を切り替えられます。
-
-### OpenAI互換エンドポイント（任意）
-
-OpenAI の Chat Completions API に対応したサーバー（OpenAI、LM Studio、vLLM、LocalAI など）を追加できます。
-
-```bash
-OPENAI_BASE_URL=https://api.openai.com   # /v1 を含まないベースURL
-OPENAI_API_KEY=your-key-here             # キーが不要なサーバーなら空欄
-OPENAI_MODELS=gpt-4o,gpt-4o-mini         # 任意（下記参照）
-```
-
-モデルの一覧は `GET {OPENAI_BASE_URL}/v1/models` から取得します。
-
-- `OPENAI_MODELS` を設定した場合は、そのうちサーバーが返したモデルだけを表示します。
-- 空欄の場合は、明らかにチャット用でないモデル（埋め込み、TTS など）を除いたすべてを表示します。
-- `/v1/models` の取得に失敗した場合は、`OPENAI_MODELS` をそのまま表示します。
-
-これらのモデルは `(openai)` 付きで表示されます。選ぶモデルが画像入力に対応していることを確認してください。
 
 ## セキュリティ上の注意
 
@@ -227,7 +236,7 @@ pdf2md には**認証機能がありません**。`localhost` か信頼できる
 | `pdf` | file | （必須） | PDFファイル |
 | `lang` | string | `ja` | `ja` または `en` |
 | `model` | string | .env の値 | モデル名 |
-| `provider` | string | `ollama` | プロバイダ名（`ollama`、`azure`、`openai`） |
+| `provider` | string | `LLM_PROVIDER`（未設定なら `ollama`） | プロバイダ名（`openai`、`ollama`、`azure`） |
 | `dpi` | int | `150` | 画像化のDPI |
 | `thinking` | string | `off` | `on` または `off` |
 | `extract_figures` | string | `off` | `on` または `off` |
